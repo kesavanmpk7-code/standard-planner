@@ -1,472 +1,91 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Standard Planner</title>
-<style>
-:root {
-  --primary:#1d4ed8; --dark:#172554; --bg:#f1f5f9;
-  --white:#fff; --border:#dbe3ef; --green:#15803d;
-  --red:#dc2626; --orange:#d97706;
-}
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:#1e293b}
-header{background:var(--dark);color:white;padding:17px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-header h2{margin:0;font-size:21px}
-header small{color:#bfdbfe}
-select,input,textarea,button{font:inherit}
-button{cursor:pointer;border:0;border-radius:7px;padding:10px 14px;background:var(--primary);color:white}
-button.secondary{background:#475569}
-button.danger{background:var(--red)}
-button:disabled{opacity:.45;cursor:not-allowed}
-.topbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.topbar select{padding:8px;border-radius:6px}
-nav{display:flex;gap:7px;padding:12px;background:white;overflow-x:auto;border-bottom:1px solid var(--border)}
-nav button{white-space:nowrap;background:#e2e8f0;color:#1e293b}
-nav button.active{background:var(--primary);color:white}
-main{max-width:1400px;margin:auto;padding:18px}
-.page{display:none}.page.active{display:block}
-h3{margin-top:8px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:15px 0}
-.card{background:white;padding:17px;border:1px solid var(--border);border-radius:11px}
-.card strong{font-size:27px;display:block;margin-top:8px}
-.card span{font-size:13px;color:#64748b}
-.panel{background:white;border:1px solid var(--border);border-radius:11px;padding:17px;margin:14px 0}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
-.field{display:flex;flex-direction:column;gap:6px}
-.field label{font-size:13px;font-weight:bold}
-.field input,.field select,.field textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;background:white}
-.field textarea{min-height:75px;resize:vertical}
-.full{grid-column:1/-1}
-table{width:100%;border-collapse:collapse;min-width:750px}
-th,td{padding:11px;border-bottom:1px solid var(--border);text-align:left;font-size:13px;vertical-align:top}
-th{background:#f8fafc}
-.table-wrap{overflow-x:auto}
-.tag{padding:4px 8px;border-radius:20px;font-size:11px;background:#e2e8f0;display:inline-block}
-.tag.green{background:#dcfce7;color:#166534}
-.tag.red{background:#fee2e2;color:#991b1b}
-.tag.orange{background:#ffedd5;color:#9a3412}
-.tag.blue{background:#dbeafe;color:#1e40af}
-.muted{color:#64748b;font-size:12px}
-.actions{display:flex;gap:6px;flex-wrap:wrap}
-.actions button{padding:7px 9px;font-size:12px}
-.progress{height:8px;background:#e2e8f0;border-radius:20px;overflow:hidden;min-width:75px}
-.progress div{height:100%;background:#2563eb}
-.notice{padding:12px;background:#eff6ff;border-left:4px solid #2563eb;border-radius:5px;font-size:13px}
-.empty{padding:25px;text-align:center;color:#64748b}
-footer{text-align:center;padding:25px;color:#64748b;font-size:12px}
-@media(max-width:650px){
- main{padding:10px}
- .grid{grid-template-columns:1fr}
- header h2{font-size:18px}
- .card{padding:13px}
-}
-</style>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-
-<header>
-  <div>
-    <h2>📋 STANDARD PLANNER</h2>
-    <small>Activity • Work Assignment • Progress • Accountability</small>
-  </div>
-  <div class="topbar">
-    <label for="currentUser">Current user:</label>
-    <select id="currentUser" onchange="changeUser()">
-      <option>Manager</option>
-      <option>Employee A</option>
-      <option>Employee B</option>
-    </select>
-  </div>
-</header>
-
-<nav>
-  <button class="active" onclick="showPage('dashboard',this)">🏠 Dashboard</button>
-  <button onclick="showPage('create',this)">➕ Create Activity</button>
-  <button onclick="showPage('own',this)">📝 My Activities</button>
-  <button onclick="showPage('received',this)">📥 Assigned to Me</button>
-  <button onclick="showPage('delegated',this)">📤 Assigned by Me</button>
-  <button onclick="showPage('history',this)">🕒 Activity History</button>
-</nav>
-
-<main>
-
-<!-- DASHBOARD -->
-<section id="dashboard" class="page active">
-  <h3>Dashboard</h3>
-  <div class="muted" id="welcome"></div>
-  <div class="cards">
-    <div class="card"><span>My Own Activities</span><strong id="kOwn">0</strong></div>
-    <div class="card"><span>Assigned to Me</span><strong id="kReceived">0</strong></div>
-    <div class="card"><span>Assigned by Me</span><strong id="kDelegated">0</strong></div>
-    <div class="card"><span>In Progress</span><strong id="kProgress">0</strong></div>
-    <div class="card"><span>Completed</span><strong id="kCompleted">0</strong></div>
-    <div class="card"><span>Overdue</span><strong id="kOverdue">0</strong></div>
-  </div>
-  <div class="panel">
-    <h3>My Work Summary</h3>
-    <div id="summary"></div>
-  </div>
-  <div class="panel">
-    <h3>Upcoming / Pending Activities</h3>
-    <div class="table-wrap" id="upcoming"></div>
-  </div>
-  <div class="notice">
-    Demo mode: switch users using the selector above to test assignment workflows.
-    Real multi-user access requires secure backend authentication and database permissions.
-  </div>
-</section>
-
-<!-- CREATE ACTIVITY -->
-<section id="create" class="page">
-  <h3>Create Activity / Assign Work</h3>
-  <div class="panel">
-    <form id="activityForm" class="grid">
-      <div class="field full">
-        <label>Activity Title *</label>
-        <input id="title" required placeholder="Enter activity title">
-      </div>
-      <div class="field full">
-        <label>Activity Description</label>
-        <textarea id="description" placeholder="Describe the work"></textarea>
-      </div>
-      <div class="field">
-        <label>Activity Type</label>
-        <select id="type" onchange="toggleAssignee()">
-          <option value="Own">My Own Activity</option>
-          <option value="Assigned">Assign to Others</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Project</label>
-        <input id="project" placeholder="Project name">
-      </div>
-      <div class="field">
-        <label>Department</label>
-        <input id="department" placeholder="Department">
-      </div>
-      <div class="field">
-        <label>Assigned To</label>
-        <select id="assignee">
-          <option>Employee A</option>
-          <option>Employee B</option>
-          <option>Manager</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Priority</label>
-        <select id="priority">
-          <option>Medium</option>
-          <option>Low</option>
-          <option>High</option>
-          <option>Critical</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Planned Start Date</label>
-        <input type="datetime-local" id="startDate">
-      </div>
-      <div class="field">
-        <label>Target Completion Date *</label>
-        <input type="datetime-local" id="targetDate" required>
-      </div>
-      <div class="field">
-        <label>Planned Hours</label>
-        <input type="number" id="plannedHours" min="0" step="0.5" value="1">
-      </div>
-      <div class="field full">
-        <label>Initial Instructions / Remarks</label>
-        <textarea id="initialRemarks"></textarea>
-      </div>
-      <div class="full">
-        <button type="submit">Save Activity / Assign Work</button>
-      </div>
-    </form>
-  </div>
-</section>
-
-<!-- OWN ACTIVITIES -->
-<section id="own" class="page">
-  <h3>My Own Activities</h3>
-  <div class="muted">Activities created and managed by the current user.</div>
-  <div class="panel table-wrap" id="ownTable"></div>
-</section>
-
-<!-- ASSIGNED TO ME -->
-<section id="received" class="page">
-  <h3>Activities Assigned to Me</h3>
-  <div class="muted">Update progress, status, actions and remarks. Original assignment details are read-only.</div>
-  <div class="panel table-wrap" id="receivedTable"></div>
-</section>
-
-<!-- ASSIGNED BY ME -->
-<section id="delegated" class="page">
-  <h3>Activities Assigned by Me</h3>
-  <div class="muted">Monitor the work assigned to other employees.</div>
-  <div class="panel table-wrap" id="delegatedTable"></div>
-</section>
-
-<!-- HISTORY -->
-<section id="history" class="page">
-  <h3>Activity History / Audit Trail</h3>
-  <div class="muted">Chronological record of activity creation and updates.</div>
-  <div class="panel table-wrap" id="historyTable"></div>
-</section>
-
-</main>
-
-<!-- UPDATE MODAL -->
-<div id="updateModal" style="display:none;position:fixed;inset:0;background:#0009;z-index:5;overflow:auto;padding:15px">
-  <div class="panel" style="max-width:600px;margin:30px auto">
-    <h3>Update Activity Progress</h3>
-    <div id="lockedDetails" class="notice"></div>
-    <form id="updateForm" class="grid">
-      <input type="hidden" id="updateId">
-      <div class="field">
-        <label>Status</label>
-        <select id="updateStatus">
-          <option>Not Started</option>
-          <option>Acknowledged</option>
-          <option>In Progress</option>
-          <option>On Hold</option>
-          <option>Completed - Awaiting Review</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Progress (%)</label>
-        <input type="number" id="updateProgress" min="0" max="100" step="5">
-      </div>
-      <div class="field">
-        <label>Actual Hours</label>
-        <input type="number" id="actualHours" min="0" step="0.5">
-      </div>
-      <div class="field full">
-        <label>Action Taken / Work Completed</label>
-        <textarea id="updateAction" required></textarea>
-      </div>
-      <div class="field full">
-        <label>Remarks / Support Required</label>
-        <textarea id="updateRemarks"></textarea>
-      </div>
-      <div class="full actions">
-        <button type="submit">Submit Update</button>
-        <button type="button" class="secondary" onclick="closeModal()">Cancel</button>
-      </div>
-    </form>
+<div id="loginView" class="login-wrap">
+  <div class="login-card">
+    <h1>Standard Planner</h1>
+    <p>Secure activity and task management</p>
+    <input id="loginCompany" placeholder="Company login name">
+      <input id="loginId" placeholder="User ID">
+    <input id="loginPassword" type="password" placeholder="Password">
+    <button onclick="login()">Sign in</button>
+    <div id="loginMsg" class="msg"></div>
   </div>
 </div>
 
-<footer>
-  Standard Planner | Activity Management System | Demo Version
-</footer>
+<div id="appView" class="app hidden">
+<header class="topbar">
+  <div><b>Standard Planner</b><span id="userBadge"></span></div>
+  <button class="ghost" onclick="logout()">Logout</button>
+</header>
 
-<script>
-const USERS = ["Manager","Employee A","Employee B"];
-const STORAGE_KEY = "standardPlannerActivitiesV1";
-let activities = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-let currentUser = localStorage.getItem("standardPlannerUser") || "Manager";
+<div class="layout">
+<aside class="sidebar">
+  <button class="nav active" data-page="dashboard">Dashboard</button>
+  <button class="nav" data-page="own">My Own Activities</button>
+  <button class="nav" data-page="assign">Assign Work</button>
+  <button class="nav" data-page="assigned">Assigned to Me</button>
+  <button class="nav" data-page="byme">Assigned by Me</button>
+  <button class="nav" data-page="clarifications">Clarifications</button>
+  <button class="nav" data-page="history">Activity History</button>
+  <button class="nav" data-page="projects">Projects</button>
+  <button class="nav" data-page="calendar">Calendar</button>
+  <button class="nav" data-page="gantt">Gantt / Roadmap</button>
+  <button class="nav" data-page="milestones">Milestones</button>
+  <button class="nav" data-page="meetings">Meeting Actions</button>
+  <button class="nav" data-page="reports">Reports</button>
+  <button class="nav orgadmin" data-page="users">User Management</button>
+  <button class="nav manager" data-page="security">Password & Security</button>
+  <button class="nav manager" data-page="settings">Master Settings</button>
+</aside>
 
-const $ = id => document.getElementById(id);
-const now = () => new Date().toISOString();
-const localTime = value => value ? new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "-";
-const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+<main class="content">
+<section id="dashboard" class="page"></section>
+<section id="own" class="page hidden"></section>
+<section id="assign" class="page hidden"></section>
+<section id="assigned" class="page hidden"></section>
+<section id="byme" class="page hidden"></section>
+<section id="clarifications" class="page hidden"></section>
+<section id="history" class="page hidden"></section>
+<section id="projects" class="page hidden"></section>
+<section id="calendar" class="page hidden"></section>
+<section id="gantt" class="page hidden"></section>
+<section id="milestones" class="page hidden"></section>
+<section id="meetings" class="page hidden"></section>
+<section id="reports" class="page hidden"></section>
+<section id="users" class="page hidden manager"></section>
+<section id="security" class="page hidden manager"></section>
+<section id="settings" class="page hidden manager"></section>
+</main>
+</div>
+</div>
 
-function save(){
-  localStorage.setItem(STORAGE_KEY,JSON.stringify(activities));
-}
-function log(a,action,details){
-  a.history = a.history || [];
-  a.history.unshift({
-    user:currentUser,
-    action,
-    details,
-    time:now()
-  });
-}
-function changeUser(){
-  currentUser = $("currentUser").value;
-  localStorage.setItem("standardPlannerUser",currentUser);
-  render();
-}
-function showPage(id,button){
-  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
-  $(id).classList.add("active");
-  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
-  if(button) button.classList.add("active");
-  render();
-}
-function toggleAssignee(){
-  const own = $("type").value === "Own";
-  $("assignee").disabled = own;
-}
-function statusTag(status){
-  let cls = status.includes("Completed") ? "green" :
-    status==="On Hold" ? "orange" :
-    status==="In Progress" ? "blue" : "";
-  return `<span class="tag ${cls}">${esc(status)}</span>`;
-}
-function isOverdue(a){
-  return !a.status.includes("Completed") &&
-    new Date(a.targetDate).getTime() < Date.now();
-}
-function createActivity(e){
-  e.preventDefault();
-  const type = $("type").value;
-  const assignedTo = type==="Own" ? currentUser : $("assignee").value;
-  if(type==="Assigned" && assignedTo===currentUser){
-    alert("Select another user for assignment.");
-    return;
-  }
-  const a = {
-    id:"ACT-"+Date.now(),
-    title:$("title").value.trim(),
-    description:$("description").value,
-    type,
-    project:$("project").value,
-    department:$("department").value,
-    assignedBy:currentUser,
-    assignedTo,
-    createdAt:now(),
-    startDate:$("startDate").value,
-    targetDate:$("targetDate").value,
-    priority:$("priority").value,
-    plannedHours:$("plannedHours").value,
-    initialRemarks:$("initialRemarks").value,
-    status:"Not Started",
-    progress:0,
-    actualHours:0,
-    updates:[],
-    history:[]
-  };
-  log(a,"Activity Created",`Created by ${currentUser}`);
-  if(type==="Assigned") log(a,"Work Assigned",`Assigned to ${assignedTo}`);
-  activities.unshift(a);
-  save();
-  $("activityForm").reset();
-  toggleAssignee();
-  showPage("dashboard",document.querySelector("nav button"));
-  alert("Activity saved successfully.");
-}
-$("activityForm").addEventListener("submit",createActivity);
-
-function openUpdate(id){
-  const a = activities.find(x=>x.id===id);
-  if(!a || a.assignedTo!==currentUser){
-    alert("You are not authorized to update this activity.");
-    return;
-  }
-  $("updateId").value=id;
-  $("lockedDetails").innerHTML =
-    `<b>${esc(a.title)}</b><br>Assigned by: ${esc(a.assignedBy)}<br>
-     Assigned to: ${esc(a.assignedTo)}<br>
-     Target: ${esc(localTime(a.targetDate))}<br>
-     <small>Original assignment details are locked.</small>`;
-  $("updateStatus").value=a.status;
-  $("updateProgress").value=a.progress;
-  $("actualHours").value=a.actualHours || 0;
-  $("updateAction").value="";
-  $("updateRemarks").value="";
-  $("updateModal").style.display="block";
-}
-function closeModal(){
-  $("updateModal").style.display="none";
-}
-$("updateForm").addEventListener("submit",e=>{
-  e.preventDefault();
-  const a=activities.find(x=>x.id===$("updateId").value);
-  if(!a || a.assignedTo!==currentUser){
-    alert("Permission denied.");
-    return;
-  }
-  const oldStatus=a.status;
-  a.status=$("updateStatus").value;
-  a.progress=Math.min(100,Math.max(0,Number($("updateProgress").value)));
-  a.actualHours=Number($("actualHours").value);
-  if(a.status==="Completed - Awaiting Review") a.progress=100;
-  const update={
-    user:currentUser,
-    time:now(),
-    status:a.status,
-    progress:a.progress,
-    action:$("updateAction").value,
-    remarks:$("updateRemarks").value,
-    actualHours:a.actualHours
-  };
-  a.updates.unshift(update);
-  log(a,"Progress Updated",`${oldStatus} → ${a.status}; ${a.progress}%`);
-  save();
-  closeModal();
-  render();
-  alert("Progress update saved.");
-});
-
-function table(items,mode){
-  if(!items.length) return `<div class="empty">No activities found.</div>`;
-  return `<table><thead><tr>
-    <th>Activity</th><th>Assigned By / To</th><th>Target Date</th>
-    <th>Priority</th><th>Status</th><th>Progress</th><th>Action</th>
-  </tr></thead><tbody>${items.map(a=>{
-    let action="";
-    if(mode==="received"){
-      action=`<button onclick="openUpdate('${a.id}')">Update</button>`;
-    }else if(mode==="own"){
-      action=`<button class="secondary" onclick="viewHistory('${a.id}')">History</button>`;
-    }else{
-      action=`<button class="secondary" onclick="viewHistory('${a.id}')">History</button>`;
-    }
-    return `<tr>
-      <td><b>${esc(a.title)}</b><br><small>${esc(a.id)}</small></td>
-      <td>${esc(a.assignedBy)}<br>→ ${esc(a.assignedTo)}</td>
-      <td>${esc(localTime(a.targetDate))}${isOverdue(a)?'<br><span class="tag red">Overdue</span>':''}</td>
-      <td>${esc(a.priority)}</td>
-      <td>${statusTag(a.status)}</td>
-      <td><div class="progress"><div style="width:${a.progress}%"></div></div>${a.progress}%</td>
-      <td><div class="actions">${action}</div></td>
-    </tr>`;
-  }).join("")}</tbody></table>`;
-}
-function viewHistory(id){
-  showPage("history");
-  $("historyTable").innerHTML=historyTable(activities.filter(a=>a.id===id));
-}
-function historyTable(items){
-  const rows=items.flatMap(a=>(a.history||[]).map(h=>({...h,title:a.title,id:a.id})));
-  rows.sort((a,b)=>new Date(b.time)-new Date(a.time));
-  if(!rows.length)return `<div class="empty">No history available.</div>`;
-  return `<table><thead><tr><th>Date & Time</th><th>Activity</th><th>User</th><th>Action</th><th>Details</th></tr></thead><tbody>
-  ${rows.map(h=>`<tr><td>${esc(localTime(h.time))}</td><td>${esc(h.title)}<br>${esc(h.id)}</td><td>${esc(h.user)}</td><td>${esc(h.action)}</td><td>${esc(h.details)}</td></tr>`).join("")}
-  </tbody></table>`;
-}
-function render(){
-  $("currentUser").value=currentUser;
-  $("welcome").textContent="Welcome, "+currentUser+" | "+new Date().toLocaleDateString("en-IN");
-  const own=activities.filter(a=>a.type==="Own" && a.assignedBy===currentUser);
-  const received=activities.filter(a=>a.type==="Assigned" && a.assignedTo===currentUser);
-  const delegated=activities.filter(a=>a.type==="Assigned" && a.assignedBy===currentUser);
-  const mine=[...own,...received];
-  $("kOwn").textContent=own.length;
-  $("kReceived").textContent=received.length;
-  $("kDelegated").textContent=delegated.length;
-  $("kProgress").textContent=mine.filter(a=>a.status==="In Progress").length;
-  $("kCompleted").textContent=mine.filter(a=>a.status.includes("Completed")).length;
-  $("kOverdue").textContent=mine.filter(isOverdue).length;
-  const counts=["Not Started","Acknowledged","In Progress","On Hold","Completed - Awaiting Review"];
-  $("summary").innerHTML=counts.map(s=>{
-    const n=mine.filter(a=>a.status===s).length;
-    return `<p>${esc(s)} <b style="float:right">${n}</b></p>`;
-  }).join("");
-  $("ownTable").innerHTML=table(own,"own");
-  $("receivedTable").innerHTML=table(received,"received");
-  $("delegatedTable").innerHTML=table(delegated,"delegated");
-  $("historyTable").innerHTML=historyTable(activities);
-  const pending=mine.filter(a=>!a.status.includes("Completed"));
-  $("upcoming").innerHTML=table(pending,"own");
-}
-$("currentUser").value=currentUser;
-toggleAssignee();
-render();
-</script>
+<div id="toast" class="toast"></div>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/activities.js"></script>
+<script src="js/assignments.js"></script>
+<script src="js/updates.js"></script>
+<script src="js/clarifications.js"></script>
+<script src="js/history.js"></script>
+<script src="js/projects.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/gantt.js"></script>
+<script src="js/milestones.js"></script>
+<script src="js/meetings.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/users.js"></script>
+<script src="js/security.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
